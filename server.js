@@ -30,8 +30,9 @@ function formatPrice(cents) { return `${currency}${(cents / 100).toFixed(2)}`; }
 function getUser(req) { try { return req.signedCookies?.yc_session ? JSON.parse(req.signedCookies.yc_session) : null; } catch { return null; } }
 function setUser(res, user, remember) { res.cookie('yc_session', JSON.stringify(user), { httpOnly: true, sameSite: 'lax', signed: true, maxAge: remember ? 1000 * 60 * 60 * 24 * 30 : undefined }); }
 function clearUser(res) { res.clearCookie('yc_session'); }
+function escapeHtml(s = '') { return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])); }
 
-function layout({ title, body, user }) {
+function layout({ title, body, user, searchQuery }) {
   return `<!doctype html>
   <html lang="en">
     <head>
@@ -47,6 +48,10 @@ function layout({ title, body, user }) {
       <header class="site-header">
         <div class="nav-bar">
           <div class="brand-mark">Yuvraj Collection</div>
+          <form class="search-form" action="/" method="get" role="search">
+            <input class="search-input" type="search" name="q" placeholder="Search products" aria-label="Search products" value="${escapeHtml(searchQuery || '')}" />
+            <button class="search-button" type="submit">Search</button>
+          </form>
           <nav class="nav-links">
             <a class="nav-link" href="/#catalog">Catalog</a>
             ${user ? `<span class="nav-user">${user.email} ${user.role === 'admin' ? '(Admin)' : ''}</span><a class="nav-link" href="/logout">Logout</a>` : `<a class="nav-link" href="/login">Login</a>`}
@@ -60,11 +65,23 @@ function layout({ title, body, user }) {
   </html>`;
 }
 
-app.get('/api/products', (_req, res) => { res.json(products); });
+app.get('/api/products', (req, res) => {
+  const q = (req.query.q || '').toString().trim().toLowerCase();
+  const list = q
+    ? products.filter(p => [p.name, p.category, p.id].some(v => v.toLowerCase().includes(q)))
+    : products;
+  res.json(list);
+});
 
 app.get('/', (req, res) => {
   const user = getUser(req);
-  const productCards = products.map(p => `
+  const q = (req.query.q || '').toString().trim();
+  const normalized = q.toLowerCase();
+  const filtered = q
+    ? products.filter(p => [p.name, p.category, p.id].some(v => v.toLowerCase().includes(normalized)))
+    : products;
+
+  const productCards = filtered.map(p => `
     <article class="product-card" aria-label="${p.name}">
       <a class="product-image-link" href="#" aria-label="View ${p.name}">
         <img class="product-image" src="${p.image}" alt="${p.name}" loading="lazy" width="400" height="500" />
@@ -77,6 +94,10 @@ app.get('/', (req, res) => {
         </div>
       </div>
     </article>`).join('');
+
+  const searchSummary = q
+    ? `<div class="search-summary">${filtered.length} result${filtered.length !== 1 ? 's' : ''} for “${escapeHtml(q)}”</div>`
+    : '';
 
   const body = `
     <main>
@@ -93,10 +114,18 @@ app.get('/', (req, res) => {
           <h2 class="catalog-title">Featured Styles</h2>
           <p class="catalog-subtitle">Curated essentials for every day</p>
         </div>
-        <div class="product-grid">${productCards}</div>
+        ${searchSummary}
+        <div class="product-grid">${productCards || '<div class="empty-state">No products found</div>'}</div>
       </section>
     </main>
     <script>
+      (function(){
+        const params = new URLSearchParams(location.search);
+        if (params.get('q')) {
+          const el = document.getElementById('catalog');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      })();
       document.addEventListener('click', (e) => {
         const btn = e.target.closest('.product-cta');
         if (!btn) return;
@@ -106,7 +135,7 @@ app.get('/', (req, res) => {
       });
     </script>`;
 
-  res.type('html').send(layout({ title: 'Yuvraj Collection — Clothing & Lifestyle', body, user }));
+  res.type('html').send(layout({ title: 'Yuvraj Collection — Clothing & Lifestyle', body, user, searchQuery: q }));
 });
 
 app.get('/login', (req, res) => {
@@ -140,7 +169,7 @@ app.get('/login', (req, res) => {
         </form>
       </div>
     </main>`;
-  res.type('html').send(layout({ title: 'Sign in — Yuvraj Collection', body, user: null }));
+  res.type('html').send(layout({ title: 'Sign in — Yuvraj Collection', body, user: null, searchQuery: '' }));
 });
 
 app.post('/login', (req, res) => {
@@ -179,7 +208,7 @@ app.post('/login', (req, res) => {
           </form>
         </div>
       </main>`;
-    return res.type('html').send(layout({ title: 'Sign in — Yuvraj Collection', body, user: null }));
+    return res.type('html').send(layout({ title: 'Sign in — Yuvraj Collection', body, user: null, searchQuery: '' }));
   }
   const user = { email, role };
   setUser(res, user, Boolean(remember));
@@ -192,10 +221,10 @@ app.get('/admin', (req, res) => {
   const user = getUser(req);
   if (!user || user.role !== 'admin') {
     const body = `<main class="auth-section"><div class="auth-card"><h1 class="auth-title">Access denied</h1><p>You must be an admin to view this page.</p><a class="cta-secondary" href="/login">Sign in</a></div></main>`;
-    return res.status(403).type('html').send(layout({ title: 'Access Denied — Yuvraj Collection', body, user }));
+    return res.status(403).type('html').send(layout({ title: 'Access Denied — Yuvraj Collection', body, user, searchQuery: '' }));
   }
   const body = `<main class="auth-section"><div class="auth-card"><h1 class="auth-title">Admin Dashboard</h1><p>Welcome, ${user.email}</p><p>Manage products and orders coming soon.</p></div></main>`;
-  return res.type('html').send(layout({ title: 'Admin ��� Yuvraj Collection', body, user }));
+  return res.type('html').send(layout({ title: 'Admin — Yuvraj Collection', body, user, searchQuery: '' }));
 });
 
 app.listen(PORT, () => { console.log(`Server running on http://localhost:${PORT}`); });
