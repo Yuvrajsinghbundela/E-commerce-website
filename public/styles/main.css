@@ -32,3 +32,19 @@
 .product-cta{padding:8px 12px}
 
 @media (max-width:480px){.hero-title{font-size:32px}}
+
+/* Auth */
+.auth-section{flex:1;display:flex;align-items:center;justify-content:center;padding:48px 20px}
+.auth-card{width:100%;max-width:420px;background:rgba(226,232,240,.04);border:1px solid rgba(226,232,240,.08);border-radius:16px;padding:20px}
+.auth-title{margin:0 0 12px;font-size:24px}
+.auth-subtitle{margin:0 0 16px;opacity:.85}
+.auth-form{display:flex;flex-direction:column;gap:12px}
+.form-row{display:flex;flex-direction:column;gap:6px}
+.form-label{font-size:14px;opacity:.95}
+.text-input{padding:12px 12px;border-radius:12px;border:1px solid rgba(226,232,240,.12);background:rgba(226,232,240,.03);color:#e2e8f0}
+.text-input:focus{outline:2px solid #60a5fa;outline-offset:2px}
+.radio-group{display:flex;gap:12px;flex-wrap:wrap}
+.radio-option{display:flex;align-items:center;gap:6px}
+.form-actions{display:flex;align-items:center;justify-content:space-between}
+.remember-option{display:flex;align-items:center;gap:6px;opacity:.9}
+.form-error{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.35);color:#fecaca;padding:10px 12px;border-radius:12px;margin:0 0 12px}
